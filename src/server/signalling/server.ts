@@ -18,6 +18,7 @@ import {
 	respondIfPayloadTooLarge,
 	PayloadTooLargeError,
 	parseRequestUrl,
+	isCrossOriginRequest,
 } from "./utils.ts"
 import {
 	loadServerConfig,
@@ -190,6 +191,13 @@ export function attachSignalingRoutes(server: any): void {
 
 			if (!pathname.startsWith("/api/")) {
 				next?.()
+				return
+			}
+
+			// Loopback callers skip the token check, so without this any page
+			// open in the host's browser could drive the API.
+			if (isCrossOriginRequest(req)) {
+				json(res, 403, { error: "Cross-origin request rejected" })
 				return
 			}
 

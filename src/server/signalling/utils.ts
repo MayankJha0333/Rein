@@ -92,6 +92,20 @@ export function parseRequestUrl(req: IncomingMessage): URL | null {
 	}
 }
 
+/**
+ * True when a browser sent the request from a page on another origin.
+ * Browsers send Origin on every POST and DELETE, so all state-changing routes are covered.
+ */
+export function isCrossOriginRequest(req: IncomingMessage): boolean {
+	const origin = req.headers.origin
+	if (!origin) return false
+	try {
+		return new URL(origin).host !== req.headers.host?.toLowerCase()
+	} catch {
+		return true
+	}
+}
+
 /** Writes 413 when `err` is a body-size failure. Returns false for every other error. */
 export function respondIfPayloadTooLarge(
 	res: ServerResponse,

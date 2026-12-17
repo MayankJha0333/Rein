@@ -7,6 +7,7 @@ vi.mock("../../src/server/tokenStore.ts", () => ({
 }))
 
 import {
+	isCrossOriginRequest,
 	json,
 	parseJsonBody,
 	requireAuth,
@@ -146,5 +147,38 @@ describe("json", () => {
 		json(res as unknown as ServerResponse, 200, { ok: "é" })
 		expect(headers["Content-Length"]).toBe(Buffer.byteLength('{"ok":"é"}'))
 		expect(res.end).toHaveBeenCalledWith('{"ok":"é"}')
+	})
+})
+
+describe("isCrossOriginRequest", () => {
+	const req = (headers: Record<string, string>) =>
+		isCrossOriginRequest(fakeReq({ remote: "127.0.0.1", headers }))
+
+	it("allows requests without an Origin header", () => {
+		expect(req({ host: "localhost:3000" })).toBe(false)
+	})
+
+	it("allows same-origin requests from the host and from LAN clients", () => {
+		expect(
+			req({ host: "localhost:3000", origin: "http://localhost:3000" }),
+		).toBe(false)
+		expect(
+			req({ host: "192.168.1.5:3000", origin: "http://192.168.1.5:3000" }),
+		).toBe(false)
+		expect(req({ host: "[::1]:3000", origin: "http://[::1]:3000" })).toBe(false)
+	})
+
+	it("rejects a page on another port or site", () => {
+		expect(
+			req({ host: "localhost:3000", origin: "http://localhost:8777" }),
+		).toBe(true)
+		expect(
+			req({ host: "localhost:3000", origin: "https://evil.example" }),
+		).toBe(true)
+	})
+
+	it("rejects an opaque null origin and a missing Host header", () => {
+		expect(req({ host: "localhost:3000", origin: "null" })).toBe(true)
+		expect(req({ origin: "http://localhost:3000" })).toBe(true)
 	})
 })
